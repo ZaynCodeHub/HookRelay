@@ -1,0 +1,8 @@
+{"sampledAt":"2026-11-29T13:52:28Z","pid":21206,"name":"dotnet","cpuLifetimePercent":4.9,"rssKiB":91080,"cpuSeconds":1}
+{"sampledAt":"2026-11-29T13:52:28Z","pid":21207,"name":"dotnet","cpuLifetimePercent":32.5,"rssKiB":231188,"cpuSeconds":11}
+{"sampledAt":"2026-11-29T13:52:28Z","pid":21276,"name":"dotnet","cpuLifetimePercent":24.4,"rssKiB":197452,"cpuSeconds":7}
+{"sampledAt":"2026-11-29T13:52:28Z","pid":22277,"name":"dotnet","cpuLifetimePercent":98.0,"rssKiB":132616,"cpuSeconds":1}
+{"sampledAt":"2026-11-29T13:52:32Z","pid":21206,"name":"dotnet","cpuLifetimePercent":4.6,"rssKiB":91208,"cpuSeconds":1}
+{"sampledAt":"2026-11-29T13:52:32Z","pid":21207,"name":"dotnet","cpuLifetimePercent":32.5,"rssKiB":231472,"cpuSeconds":12}
+{"sampledAt":"2026-11-29T13:52:32Z","pid":21276,"name":"dotnet","cpuLifetimePercent":22.4,"rssKiB":195228,"cpuSeconds":8}
+{"sampledAt":"2026-11-29T13:52:32Z","pid":22277,"name":"dotnet","cpuLifetimePercent":62.5,"rssKiB":184956,"cpuSeconds":3}

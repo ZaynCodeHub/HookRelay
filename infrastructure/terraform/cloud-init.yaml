@@ -1,0 +1,51 @@
+#cloud-config
+package_update: true
+packages:
+  - ca-certificates
+  - curl
+  - docker.io
+  - docker-compose-v2
+  - jq
+  - unattended-upgrades
+ssh_pwauth: false
+disable_root: true
+write_files:
+  - path: /etc/ssh/sshd_config.d/60-hookrelay.conf
+    permissions: "0644"
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+  - path: /usr/local/sbin/hookrelay-mount-data
+    permissions: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      volume=/dev/disk/azure/scsi1/lun0
+      for attempt in {1..180}; do
+        [[ ! -b "$volume" ]] || break
+        sleep 1
+      done
+      [[ -b "$volume" ]]
+      if ! blkid "$volume"; then
+        mkfs.ext4 -L hookrelay-data "$volume"
+      fi
+      [[ "$(blkid -s TYPE -o value "$volume")" == ext4 ]]
+      uuid=$(blkid -s UUID -o value "$volume")
+      install -d /srv/hookrelay-data
+      if ! grep -qF "UUID=$uuid " /etc/fstab; then
+        printf 'UUID=%s /srv/hookrelay-data ext4 defaults,nosuid,nodev 0 2\n' "$uuid" >> /etc/fstab
+      fi
+      mountpoint -q /srv/hookrelay-data || mount /srv/hookrelay-data
+      install -d -m 0700 /srv/hookrelay-data/postgres
+      install -d -m 0700 -o 1654 -g 1654 /srv/hookrelay-data/keys
+  - path: /etc/systemd/system/docker.service.d/hookrelay-data.conf
+    permissions: "0644"
+    content: |
+      [Unit]
+      RequiresMountsFor=/srv/hookrelay-data
+runcmd:
+  - [ /usr/local/sbin/hookrelay-mount-data ]
+  - [ systemctl, daemon-reload ]
+  - [ systemctl, restart, ssh ]
+  - [ systemctl, enable, --now, docker ]

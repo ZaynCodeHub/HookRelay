@@ -1,0 +1,175 @@
+name: hookrelay
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+x-relay: &relay
+  ConnectionStrings__HookRelay: "Host=postgres;Port=5432;Database=hookrelay;Username=hookrelay;Password=${POSTGRES_PASSWORD:?Run scripts/setup-dev.sh or scripts/setup-dev.ps1 first};Maximum Pool Size=60"
+  DataProtection__KeysPath: /var/lib/hookrelay/keys
+  ASPNETCORE_ENVIRONMENT: Development
+  ASPNETCORE_HTTP_PORTS: "8080"
+  Webhooks__DemoModeEnabled: "true"
+  Webhooks__DemoReceiverBase: http://receiver:8080
+  Webhooks__RequireApprovedHosts: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: hookrelay
+      POSTGRES_USER: hookrelay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/setup-dev.sh or scripts/setup-dev.ps1 first}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hookrelay -d hookrelay"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    logging: *logging
+
+  api:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.dotnet
+      args:
+        PROJECT_PATH: src/HookRelay.Api/HookRelay.Api.csproj
+        APP_DLL: HookRelay.Api.dll
+    environment:
+      <<: *relay
+      Database__AutoMigrate: "true"
+      Demo__Enabled: "true"
+      Demo__SigningSecret: ${DEMO_SIGNING_SECRET:?Run scripts/setup-dev.sh or scripts/setup-dev.ps1 first}
+      Demo__ControlSecret: ${DEMO_CONTROL_SECRET:?Run scripts/setup-dev.sh or scripts/setup-dev.ps1 first}
+      Mail__CaptureDevelopment: "true"
+      Mail__PublicBaseUrl: "http://localhost:${HTTP_PORT:-8080}"
+      Https__Redirect: "false"
+    volumes:
+      - signing-keys:/var/lib/hookrelay/keys
+    networks: [front, data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      receiver:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/hookrelay-health", "/health/ready"]
+      interval: 5s
+      timeout: 4s
+      retries: 18
+      start_period: 5s
+    logging: *logging
+
+  worker:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.dotnet
+      args:
+        PROJECT_PATH: src/HookRelay.Worker/HookRelay.Worker.csproj
+        APP_DLL: HookRelay.Worker.dll
+    environment:
+      <<: *relay
+      Worker__Concurrency: ${WORKER_CONCURRENCY:-12}
+    volumes:
+      - signing-keys:/var/lib/hookrelay/keys
+    networks: [data]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/hookrelay-health", "/readyz"]
+      interval: 6s
+      timeout: 4s
+      retries: 10
+    stop_grace_period: 45s
+    logging: *logging
+
+  receiver:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.dotnet
+      args:
+        PROJECT_PATH: demo/webhook-receiver/HookRelay.DemoReceiver.csproj
+        APP_DLL: HookRelay.DemoReceiver.dll
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Demo__SigningSecret: ${DEMO_SIGNING_SECRET:?Run scripts/setup-dev.sh or scripts/setup-dev.ps1 first}
+      Demo__ControlSecret: ${DEMO_CONTROL_SECRET:?Run scripts/setup-dev.sh or scripts/setup-dev.ps1 first}
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/hookrelay-health", "/readyz"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+    logging: *logging
+
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/Dockerfile.web
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:8080"
+    networks: [front]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/health/web"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+    logging: *logging
+
+  prometheus:
+    image: prom/prometheus:v3.5.1
+    profiles: [observability]
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus:/prometheus
+    networks: [data, monitoring]
+    logging: *logging
+
+  jaeger:
+    image: jaegertracing/jaeger:2.8.0
+    profiles: [observability]
+    ports:
+      - "127.0.0.1:16686:16686"
+    networks: [data]
+    logging: *logging
+
+  grafana:
+    image: grafana/grafana:12.2.0
+    profiles: [observability]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-unset-in-development}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:${OBS_GRAFANA_PORT:-3000}:3000"
+    networks: [monitoring]
+    depends_on: [prometheus]
+    logging: *logging
+
+networks:
+  front:
+  data:
+    internal: true
+  monitoring:
+    internal: true
+
+volumes:
+  postgres:
+  signing-keys:
+  prometheus:
+  grafana:

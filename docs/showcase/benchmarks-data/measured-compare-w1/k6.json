@@ -1,0 +1,158 @@
+{
+    "metrics": {
+        "requests_backpressure": {
+            "count": 0,
+            "rate": 0
+        },
+        "events_accepted": {
+            "count": 1000,
+            "rate": 34.572323295589065
+        },
+        "data_received": {
+            "count": 529000,
+            "rate": 18288.759023366616
+        },
+        "accepted_rate": {
+            "passes": 1000,
+            "fails": 0,
+            "thresholds": {
+                "rate>=0.95": false
+            },
+            "value": 1
+        },
+        "vus": {
+            "value": 25,
+            "min": 25,
+            "max": 25
+        },
+        "http_req_duration": {
+            "p(99)": 2453.5326883899993,
+            "max": 2748.961109,
+            "min": 147.996598,
+            "avg": 720.5817737449987,
+            "p(50)": 493.237599,
+            "p(95)": 1904.0712138000001
+        },
+        "iteration_duration": {
+            "p(95)": 1904.42505025,
+            "p(99)": 2453.8087418199993,
+            "max": 2749.246884,
+            "min": 148.113394,
+            "avg": 720.8474255069997,
+            "p(50)": 493.451808
+        },
+        "http_reqs": {
+            "count": 1000,
+            "rate": 34.572323295589065
+        },
+        "http_req_blocked": {
+            "max": 2.216271,
+            "min": 0.001151,
+            "avg": 0.01823863500000001,
+            "p(50)": 0.003295,
+            "p(95)": 0.006403449999999997,
+            "p(99)": 0.5240350499999986
+        },
+        "http_req_sending": {
+            "min": 0.004878,
+            "avg": 0.02589883999999996,
+            "p(50)": 0.017841999999999997,
+            "p(95)": 0.04685104999999996,
+            "p(99)": 0.24721328999999995,
+            "max": 1.281543
+        },
+        "http_req_waiting": {
+            "max": 2748.848818,
+            "min": 147.907594,
+            "avg": 720.4512134059994,
+            "p(50)": 493.162215,
+            "p(95)": 1903.9630008,
+            "p(99)": 2453.4222838599994
+        },
+        "vus_max": {
+            "value": 25,
+            "min": 25,
+            "max": 25
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 1000,
+            "value": 0
+        },
+        "http_req_connecting": {
+            "p(99)": 0.3985355899999994,
+            "max": 2.170381,
+            "min": 0,
+            "avg": 0.012917104000000002,
+            "p(50)": 0,
+            "p(95)": 0
+        },
+        "http_req_duration{expected_response:true}": {
+            "max": 2748.961109,
+            "min": 147.996598,
+            "avg": 720.5817737449987,
+            "p(50)": 493.237599,
+            "p(95)": 1904.0712138000001,
+            "p(99)": 2453.5326883899993,
+            "thresholds": {
+                "p(95)<2500": false
+            }
+        },
+        "http_req_tls_handshaking": {
+            "min": 0,
+            "avg": 0,
+            "p(50)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0
+        },
+        "checks": {
+            "fails": 0,
+            "passes": 1000,
+            "value": 1
+        },
+        "iterations": {
+            "rate": 34.572323295589065,
+            "count": 1000
+        },
+        "http_req_receiving": {
+            "min": 0.022584,
+            "avg": 0.10466149899999998,
+            "p(50)": 0.072435,
+            "p(95)": 0.15705199999999997,
+            "p(99)": 0.8337361299999991,
+            "max": 5.163273
+        },
+        "unexpected_rate": {
+            "passes": 0,
+            "fails": 1000,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "data_sent": {
+            "count": 384670,
+            "rate": 13298.935602114245
+        },
+        "requests_rate_limited": {
+            "rate": 0,
+            "count": 0
+        }
+    },
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+                "accepted response has an event identifier": {
+                    "passes": 1000,
+                    "fails": 0,
+                    "name": "accepted response has an event identifier",
+                    "path": "::accepted response has an event identifier",
+                    "id": "9de1003dbdfe0b094aaafeb25e5a04d5"
+                }
+            }
+    }
+}

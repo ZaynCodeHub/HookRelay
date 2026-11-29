@@ -1,0 +1,13 @@
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend .
+RUN npm run build
+
+FROM caddy:2.10-alpine AS runtime
+COPY --from=build /app/dist /srv
+COPY infrastructure/docker/Caddyfile /etc/caddy/Caddyfile
+RUN mkdir -p /data/caddy /config/caddy && chown -R 1000:1000 /data /config
+USER 1000:1000
+EXPOSE 80 443 8080

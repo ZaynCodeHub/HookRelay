@@ -1,0 +1,3 @@
+{"BlockIO":"2.26GB / 14GB","CPUPerc":"185.65%","Container":"hookrelay-benchmark-db","ID":"2f15bf5b1ec2","MemPerc":"34.12%","MemUsage":"2.729GiB / 8GiB","Name":"hookrelay-benchmark-db","NetIO":"20.8MB / 13.7MB","PIDs":"698","sampledAt":"2026-11-29T13:52:38Z"}
+{"BlockIO":"2.26GB / 14GB","CPUPerc":"202.30%","Container":"hookrelay-benchmark-db","ID":"2f15bf5b1ec2","MemPerc":"35.20%","MemUsage":"2.816GiB / 8GiB","Name":"hookrelay-benchmark-db","NetIO":"24.7MB / 16.2MB","PIDs":"719","sampledAt":"2026-11-29T13:52:42Z"}
+{"BlockIO":"2.26GB / 14.1GB","CPUPerc":"200.47%","Container":"hookrelay-benchmark-db","ID":"2f15bf5b1ec2","MemPerc":"35.44%","MemUsage":"2.836GiB / 8GiB","Name":"hookrelay-benchmark-db","NetIO":"28.2MB / 18.5MB","PIDs":"722","sampledAt":"2026-11-29T13:52:47Z"}

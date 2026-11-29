@@ -1,0 +1,46 @@
+name: Deploy approved HookRelay release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Full commit SHA from a successful main workflow run
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: hookrelay-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, linux, x64, hookrelay-deploy]
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - name: Verify CI and deploy the commit-tagged images
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE: ${{ inputs.release }}
+          SSH_TARGET: ${{ secrets.DEPLOY_SSH_TARGET }}
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$SSH_TARGET" =~ ^[a-z_][a-z0-9_-]*@[A-Za-z0-9.-]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$RELEASE&branch=main&event=push&status=success" \
+            --jq '.workflow_runs | length' | grep -Eq '^[1-9][0-9]*$'
+          umask 077
+          ssh_state=$(mktemp -d)
+          trap 'rm -rf "$ssh_state"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_state/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_state/known_hosts"
+          ssh -i "$ssh_state/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o "UserKnownHostsFile=$ssh_state/known_hosts" -o StrictHostKeyChecking=yes \
+            "$SSH_TARGET" "/opt/hookrelay/scripts/deploy.sh $RELEASE"

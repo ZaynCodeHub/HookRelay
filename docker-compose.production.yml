@@ -1,0 +1,191 @@
+name: hookrelay
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+x-relay: &relay
+  ConnectionStrings__HookRelay: "Host=postgres;Port=5432;Database=hookrelay;Username=hookrelay;Password=${POSTGRES_PASSWORD:?Set the database password};Maximum Pool Size=35"
+  DataProtection__KeysPath: /var/lib/hookrelay/keys
+  DataProtection__CertificatePath: /var/lib/hookrelay/protection.pfx
+  DataProtection__CertificatePassword: ${DATA_PROTECTION_CERT_PASSWORD:?Set the keyring certificate password}
+  ASPNETCORE_ENVIRONMENT: Production
+  ASPNETCORE_HTTP_PORTS: "8080"
+  Demo__Enabled: "false"
+  Webhooks__DemoModeEnabled: "false"
+  Webhooks__RequireApprovedHosts: "true"
+  Webhooks__ApprovedHosts__0: ${APPROVED_WEBHOOK_HOST:?Set one approved destination hostname}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: hookrelay
+      POSTGRES_USER: hookrelay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set the database password}
+    volumes:
+      - type: bind
+        source: ${HOOKRELAY_DATA_DIR:-/srv/hookrelay-data}/postgres
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hookrelay -d hookrelay"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 1000m
+    cpus: 1.5
+    restart: unless-stopped
+    logging: *logging
+
+  api:
+    image: ${IMAGE_REGISTRY:?Set the image repository prefix}/api:${RELEASE_SHA:?Set the deployed commit SHA}
+    environment:
+      <<: *relay
+      Database__AutoMigrate: "false"
+      ForwardedHeaders__KnownProxies__0: 172.28.12.2
+      Https__Redirect: "true"
+      Mail__CaptureDevelopment: "false"
+      Mail__Host: ${SMTP_HOST:?Set the SMTP hostname}
+      Mail__Port: ${SMTP_PORT:-587}
+      Mail__User: ${SMTP_USER:?Set the SMTP username}
+      Mail__Password: ${SMTP_PASSWORD:?Set the SMTP credential}
+      Mail__From: ${SMTP_FROM:?Set the sender address}
+      Mail__EnableTls: "true"
+      Mail__PublicBaseUrl: https://${HOOKRELAY_HOST:?Set the domain}
+    volumes:
+      - type: bind
+        source: ${HOOKRELAY_DATA_DIR:-/srv/hookrelay-data}/keys
+        target: /var/lib/hookrelay/keys
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DATA_PROTECTION_CERT_PATH:-/etc/hookrelay/protection.pfx}
+        target: /var/lib/hookrelay/protection.pfx
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [ingress, data, egress]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/hookrelay-health", "/health/ready"]
+      interval: 6s
+      timeout: 4s
+      retries: 15
+    restart: unless-stopped
+    mem_limit: 550m
+    cpus: 1
+    logging: *logging
+
+  worker:
+    image: ${IMAGE_REGISTRY:?Set the image repository prefix}/worker:${RELEASE_SHA:?Set the deployed commit SHA}
+    environment:
+      <<: *relay
+      Worker__Concurrency: ${WORKER_CONCURRENCY:-8}
+    volumes:
+      - type: bind
+        source: ${HOOKRELAY_DATA_DIR:-/srv/hookrelay-data}/keys
+        target: /var/lib/hookrelay/keys
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DATA_PROTECTION_CERT_PATH:-/etc/hookrelay/protection.pfx}
+        target: /var/lib/hookrelay/protection.pfx
+        read_only: true
+        bind:
+          create_host_path: false
+    networks: [data, egress]
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/hookrelay-health", "/readyz"]
+      interval: 8s
+      timeout: 4s
+      retries: 12
+    mem_limit: 450m
+    cpus: 1
+    stop_grace_period: 45s
+    restart: unless-stopped
+    logging: *logging
+
+  web:
+    image: ${IMAGE_REGISTRY:?Set the image repository prefix}/web:${RELEASE_SHA:?Set the deployed commit SHA}
+    environment:
+      SITE_ADDRESS: ${HOOKRELAY_HOST:?Set the domain}
+    ports:
+      - "80:80"
+      - "443:443"
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    volumes:
+      - certificates:/data
+      - caddy-config:/config
+    networks:
+      ingress:
+        ipv4_address: 172.28.12.2
+      public-gateway:
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 192m
+    cpus: 0.5
+    restart: unless-stopped
+    logging: *logging
+
+  prometheus:
+    image: prom/prometheus:v3.5.1
+    profiles: [observability]
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus:/prometheus
+    networks: [data, monitoring]
+    mem_limit: 256m
+    restart: unless-stopped
+    logging: *logging
+
+  grafana:
+    image: grafana/grafana:12.2.0
+    profiles: [observability]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [monitoring]
+    depends_on: [prometheus]
+    mem_limit: 256m
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  data:
+    internal: true
+  ingress:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.12.0/24
+  egress:
+  public-gateway:
+  monitoring:
+    internal: true
+
+volumes:
+  certificates:
+  caddy-config:
+  prometheus:
+  grafana:

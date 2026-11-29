@@ -1,0 +1,20 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+ARG PROJECT_PATH
+COPY src ./src
+COPY demo ./demo
+RUN dotnet restore "$PROJECT_PATH"
+RUN dotnet publish "$PROJECT_PATH" -c Release -o /publish --no-restore
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+ARG APP_DLL
+ENV APP_DLL=$APP_DLL ASPNETCORE_HTTP_PORTS=8080
+WORKDIR /app
+RUN mkdir -p /var/lib/hookrelay/keys /var/lib/hookrelay/receiver \
+    && chown -R "$APP_UID" /var/lib/hookrelay
+COPY --from=build /publish .
+COPY infrastructure/docker/healthcheck.sh /usr/local/bin/hookrelay-health
+RUN chmod 0555 /usr/local/bin/hookrelay-health
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["/bin/bash", "-c", "exec dotnet \"$APP_DLL\" \"$@\"", "--"]

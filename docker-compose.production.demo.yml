@@ -1,0 +1,37 @@
+# Explicit opt-in for the controlled public portfolio demo.
+services:
+  api:
+    environment:
+      Demo__Enabled: "true"
+      Demo__SigningSecret: ${DEMO_SIGNING_SECRET:?Set a unique demo signing secret}
+      Demo__ControlSecret: ${DEMO_CONTROL_SECRET:?Set a distinct demo control secret}
+      Webhooks__DemoModeEnabled: "true"
+      Webhooks__DemoReceiverBase: http://receiver:8080
+    depends_on:
+      receiver:
+        condition: service_healthy
+
+  worker:
+    environment:
+      Webhooks__DemoModeEnabled: "true"
+      Webhooks__DemoReceiverBase: http://receiver:8080
+
+  receiver:
+    image: ${IMAGE_REGISTRY:?Set the image repository prefix}/receiver:${RELEASE_SHA:?Set the deployed commit SHA}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Demo__SigningSecret: ${DEMO_SIGNING_SECRET:?Set a unique demo signing secret}
+      Demo__ControlSecret: ${DEMO_CONTROL_SECRET:?Set a distinct demo control secret}
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/hookrelay-health", "/readyz"]
+      interval: 6s
+      timeout: 4s
+      retries: 10
+    mem_limit: 160m
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"

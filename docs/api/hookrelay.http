@@ -1,0 +1,29 @@
+@base = http://localhost:8080
+@key = {{$processEnv HOOKRELAY_API_KEY}}
+
+### Public status
+GET {{base}}/api/v1/status
+
+### Publish an order
+POST {{base}}/api/v1/events
+Authorization: Bearer {{key}}
+Content-Type: application/json
+Idempotency-Key: order-1001-created
+
+{"type":"order.created","data":{"order_id":"ORD-1001","amount":5000,"currency":"PKR"}}
+
+### Submit the identical order
+POST {{base}}/api/v1/events
+Authorization: Bearer {{key}}
+Content-Type: application/json
+Idempotency-Key: order-1001-created
+
+{"type":"order.created","data":{"order_id":"ORD-1001","amount":5000,"currency":"PKR"}}
+
+### Verify that reusing the key with a different order returns a conflict
+POST {{base}}/api/v1/events
+Authorization: Bearer {{key}}
+Content-Type: application/json
+Idempotency-Key: order-1001-created
+
+{"type":"order.created","data":{"order_id":"ORD-1001","amount":6000,"currency":"PKR"}}

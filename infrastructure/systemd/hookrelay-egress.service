@@ -1,0 +1,12 @@
+[Unit]
+Description=Block external forwarding from Docker to private destinations
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/hookrelay/scripts/configure-egress.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

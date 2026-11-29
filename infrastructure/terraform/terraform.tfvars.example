@@ -1,0 +1,8 @@
+subscription_id      = "replace-with-subscription-id"
+region               = "eastus"
+ssh_public_key       = "replace-with-openssh-public-key"
+ssh_source_cidr      = "203.0.113.42/32"
+backup_storage_name  = "replacewithuniqueaccount"
+monthly_budget       = 45
+budget_start_utc     = "2026-11-01T00:00:00Z"
+budget_notify_emails = ["operator@example.com"]

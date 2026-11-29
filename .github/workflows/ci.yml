@@ -1,0 +1,145 @@
+name: Validate and publish images
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            tests/e2e/package-lock.json
+      - name: Build and test .NET
+        shell: bash
+        run: |
+          solution=$(find . -maxdepth 1 -name 'HookRelay.sln*' -print -quit)
+          test -n "$solution"
+          dotnet restore "$solution"
+          dotnet format whitespace "$solution" --no-restore --verify-no-changes
+          dotnet build "$solution" --configuration Release --no-restore
+          dotnet test "$solution" --configuration Release --no-build --logger trx
+          dotnet list "$solution" package --vulnerable --include-transitive --format json > vulnerable-packages.json
+          jq -e '[.. | objects | .vulnerabilities? // empty | .[]] | length == 0' vulnerable-packages.json
+      - name: Build frontend and scan runtime packages
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npm audit --omit=dev --audit-level=high
+      - name: Build and start the Compose stack
+        run: |
+          scripts/setup-dev.sh
+          docker compose up --build --detach --wait --wait-timeout 180
+      - name: Run browser tests
+        working-directory: tests/e2e
+        env:
+          CI: "true"
+          HOOKRELAY_BASE_URL: http://localhost:8080
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
+      - name: Collect Compose diagnostics
+        if: always()
+        run: docker compose logs --no-color > compose.log
+      - name: Upload validation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation
+          path: |
+            **/TestResults/*.trx
+            tests/e2e/playwright-report/
+            vulnerable-packages.json
+            compose.log
+          if-no-files-found: ignore
+      - name: Shut down the test stack
+        if: always()
+        run: docker compose down --volumes
+
+  images:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: api
+            dockerfile: infrastructure/docker/Dockerfile.dotnet
+            project: src/HookRelay.Api/HookRelay.Api.csproj
+            dll: HookRelay.Api.dll
+          - component: worker
+            dockerfile: infrastructure/docker/Dockerfile.dotnet
+            project: src/HookRelay.Worker/HookRelay.Worker.csproj
+            dll: HookRelay.Worker.dll
+          - component: receiver
+            dockerfile: infrastructure/docker/Dockerfile.dotnet
+            project: demo/webhook-receiver/HookRelay.DemoReceiver.csproj
+            dll: HookRelay.DemoReceiver.dll
+          - component: web
+            dockerfile: infrastructure/docker/Dockerfile.web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Identify the release image
+        id: image
+        shell: bash
+        env:
+          COMPONENT: ${{ matrix.component }}
+        run: printf 'tag=ghcr.io/%s/%s:%s\n' "${GITHUB_REPOSITORY,,}" "$COMPONENT" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+      - name: Build image for scanning
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          load: true
+          tags: ${{ steps.image.outputs.tag }}
+          build-args: |
+            PROJECT_PATH=${{ matrix.project }}
+            APP_DLL=${{ matrix.dll }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+      - name: Scan the built image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ steps.image.outputs.tag }}
+          format: table
+          vuln-type: 'os,library'
+          severity: 'HIGH,CRITICAL'
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Authenticate to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the validated release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          RELEASE_IMAGE: ${{ steps.image.outputs.tag }}
+        run: docker push "$RELEASE_IMAGE"

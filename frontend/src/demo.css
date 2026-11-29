@@ -1,0 +1,16 @@
+.demo-layout { display: grid; grid-template-columns: minmax(250px, 0.8fr) minmax(0, 1.35fr); gap: 20px; align-items: start; }
+.demo-start { display: grid; justify-items: start; gap: 12px; max-width: 620px; }
+.demo-start > svg, .demo-layout .section-heading > svg { color: var(--teal, #0f7c63); }
+.demo-start p { margin: 0 0 8px; max-width: 54ch; }
+.demo-layout .section-heading { display: flex; align-items: center; gap: 9px; margin-bottom: 14px; }
+.demo-layout .section-heading h2 { margin: 0; }
+.demo-layout .demo-attempt-card { border: 1px solid var(--border, #e4e7e5); border-radius: 8px; padding: 14px; margin-top: 10px; }
+.demo-attempt-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.demo-attempt-header h3 { margin: 0 0 3px; font-size: 14px; }
+.demo-attempt-header code { font-size: 12px; }
+.demo-attempts { margin: 12px 0 0; padding: 0; list-style: none; }
+.demo-attempts li { display: flex; flex-wrap: wrap; gap: 8px 14px; border-top: 1px solid var(--border, #e4e7e5); padding: 8px 0; font-size: 13px; }
+@media (max-width: 780px) { .demo-layout { grid-template-columns: 1fr; } }
+.demo-layout .demo-settings { grid-template-columns: minmax(0, 1fr); gap: 13px; margin-bottom: 0; }
+.demo-layout .demo-settings form { margin-top: 5px; }
+.demo-layout .demo-settings .button { justify-self: start; }

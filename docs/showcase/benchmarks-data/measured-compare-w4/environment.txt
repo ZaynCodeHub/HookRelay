@@ -1,0 +1,11 @@
+2026-11-29T13:52:37Z
+Linux 6.18.57 x86_64
+Logical CPUs: 3
+MemTotal:       10207480 kB
+CPU quota and period: 200000 100000
+Memory limit: 8589934592
+k6 v1.4.2 (commit/5b725e8a6a, go1.25.4, linux/amd64)
+Docker server 29.9.2
+PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+Mode: compare
+Workers: 4

@@ -1,0 +1,52 @@
+groups:
+  - name: hookrelay
+    rules:
+      - alert: HookRelayApiUnavailable
+        expr: absent(up{job="api"} == 1)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: No HookRelay API replica is available to scrape.
+      - alert: HookRelayWorkersUnavailable
+        expr: absent(up{job="worker"} == 1)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: No HookRelay worker replica is available to scrape.
+      - alert: HookRelayQueueTelemetryStale
+        expr: time() - max(hookrelay_queue_sample_unixtime_seconds) > 90 or absent(hookrelay_queue_sample_unixtime_seconds)
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: Queue metrics have missing or stale PostgreSQL samples.
+      - alert: HookRelayOldestPending
+        expr: max(hookrelay_queue_oldest_pending_age_seconds) > 600
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: The oldest unfinished delivery is more than ten minutes old.
+      - alert: HookRelayExpiringLeases
+        expr: max(hookrelay_queue_expired_leases) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Expired worker leases remain in the delivery queue.
+      - alert: HookRelayDeadLetters
+        expr: sum(increase(hookrelay_worker_attempts_total{result="DeadLettered"}[15m])) > 10
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: Over ten attempts have become dead letters in fifteen minutes.
+      - alert: HookRelaySlowApi
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job="api"}[5m]))) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: API p95 request duration is above one second.

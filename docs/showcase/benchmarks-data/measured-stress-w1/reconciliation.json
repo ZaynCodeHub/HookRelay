@@ -1,0 +1,20 @@
+{
+  "persistedEvents": 11325,
+  "expectedDeliveries": 11325,
+  "persistedDeliveries": 11325,
+  "pending": 0,
+  "delivered": 11325,
+  "deadLettered": 0,
+  "cancelled": 0,
+  "firstAcceptedAt": "2026-11-29T13:56:24.947744+00:00",
+  "lastAcceptedAt": "2026-11-29T13:58:54.267055+00:00",
+  "firstFinishedAt": "2026-11-29T13:56:25.540225+00:00",
+  "lastFinishedAt": "2026-11-29T13:58:54.31523+00:00",
+  "acceptedToFinishedSeconds": 149.367486,
+  "deliveryFinishWindowSeconds": 148.775005,
+  "reportedAccepted": 11325,
+  "postIngestionDrainSeconds": 0,
+  "k6ExitStatus": 0,
+  "durableReconciliationPassed": true,
+  "deliveryThroughputPerSecond": 76.11493610771514
+}
